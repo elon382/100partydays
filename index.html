@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>מסיבת המאה - האתגר</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: linear-gradient(135deg, #2b5876, #4e4376); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; touch-action: none; user-select: none; }
+        
+        /* רקע */
+        body::before {
+            content: "";
+            position: absolute; width: 100%; height: 100%;
+            background-image: radial-gradient(rgba(255,255,255,0.15) 10%, transparent 10%);
+            background-size: 50px 50px; opacity: 0.3; z-index: 0;
+        }
+
+        #game-container { position: relative; width: 100vw; height: 100vh; z-index: 1; }
+        
+        /* מסכים */
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.9); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; color: white; text-align: center; padding: 20px; box-sizing: border-box; }
+        .hidden { display: none !important; }
+        
+        h1 { font-size: 2.5rem; color: #ffeb3b; text-shadow: 0 0 10px #ff00de; margin-bottom: 10px; font-weight: 900; }
+        p { font-size: 1.2rem; color: #eee; margin: 8px 0; line-height: 1.5; }
+        
+        /* כפתורים */
+        .btn { padding: 15px 30px; font-size: 1.2rem; margin: 10px; background: linear-gradient(to right, #f857a6, #ff5858); border: 3px solid white; border-radius: 50px; color: white; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.3); width: 100%; max-width: 320px; font-weight: bold; transition: transform 0.1s; position: relative; z-index: 30; }
+        .btn:active { transform: scale(0.95); }
+        .btn-blue { background: linear-gradient(to right, #4facfe, #00f2fe); }
+
+        /* לוח נתונים */
+        .hud { position: absolute; top: 15px; z-index: 10; font-weight: bold; color: white; text-shadow: 2px 2px 4px black; }
+        #score-board { right: 15px; font-size: 26px; background: rgba(0,0,0,0.6); padding: 5px 15px; border-radius: 20px; border: 2px solid #00f2fe; }
+        #lives-board { left: 15px; font-size: 32px; letter-spacing: 5px; }
+
+        /* שחקן */
+        #player { position: absolute; bottom: 20px; width: 100px; height: 70px; transform: translateX(-50%); z-index: 5; pointer-events: none; }
+        #player-body { 
+            width: 100%; height: 100%; 
+            background: linear-gradient(to bottom, #ff00cc, #333399);
+            border-radius: 0 0 40px 40px; border: 4px solid #fff;
+            display: flex; justify-content: center; align-items: center;
+            color: white; font-weight: bold; font-size: 26px; 
+            box-shadow: 0 0 25px rgba(255, 0, 204, 0.6);
+            position: relative; transition: all 0.2s;
+        }
+        #player-body::before { content: "🛒"; font-size: 40px; position: absolute; top: -25px; }
+
+        /* אלמנטים נופלים */
+        .falling-item { 
+            position: absolute; width: 110px; height: 95px; 
+            border-radius: 15px; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; 
+            font-weight: bold; font-size: 18px; color: #fff; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.4); z-index: 2; 
+            border: 3px solid rgba(255,255,255,0.9); text-align: center; 
+            padding: 4px; direction: ltr; 
+        }
+        
+        .emoji-icon { font-size: 28px; margin-bottom: 2px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3)); }
+
+        .item-candy { background: linear-gradient(135deg, #FF9A9E 0%, #FECFEF 100%); color: #333; border-color: #fff; } 
+        .item-popcorn { background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); color: #4a148c; border-color: #fff; } 
+        
+        .item-bomb { 
+            background: radial-gradient(circle at 30% 30%, #333, #000); 
+            border-color: #ff3333; color: transparent; 
+            border-radius: 50%; width: 70px; height: 70px; 
+            animation: spin 3s linear infinite;
+        }
+        .item-bomb::after { content: "💣"; font-size: 40px; color: white; display: block; }
+
+        .item-bonus {
+            background: linear-gradient(45deg, #ffd700, #ffaa00);
+            border: 3px solid #fff; box-shadow: 0 0 20px gold;
+            color: #fff; width: 80px; height: 80px;
+        }
+        .item-bonus::after { content: "🎁"; font-size: 40px; }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* שברים */
+        .fraction-box { display: inline-flex; align-items: center; justify-content: center; font-family: 'Times New Roman', serif; margin: 0 2px; }
+        .whole-num { font-size: 1.3em; margin-right: 4px; font-weight: bold; }
+        .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 0.9em; }
+        .num { border-bottom: 2px solid currentColor; padding-bottom: 1px; display: block; }
+        .den { padding-top: 1px; display: block; }
+        .operator { margin: 0 6px; font-size: 1.2em; font-weight: bold; }
+        
+        #final-code { font-size: 50px; color: #fff; border: 4px dashed #00f2fe; padding: 15px; margin: 20px; background: rgba(255,255,255,0.1); font-family: monospace; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="lives-board" class="hud">❤️❤️❤️</div>
+    <div id="score-board" class="hud">0 / 100</div>
+    
+    <div id="player" style="left: 50%;">
+        <div id="player-body">100</div>
+    </div>
+
+    <div id="start-screen" class="overlay">
+        <h1>🍭 מסיבת המאה!</h1>
+        <p>שימו לב! לא כל הממתקים שווים 100...</p>
+        <p>✅ תפסו רק תרגילים שווים <strong>100</strong> (+5)</p>
+        <p>⛔ אל תתפסו תרגילים שגויים! (-2 ופסילה)</p>
+        <p>🎁 מתנות (+2)</p>
+        <p>💣 היזהרו מפצצות (-2 ופסילה)</p>
+        <br>
+        <div style="display: flex; flex-direction: column; align-items: center; width: 100%;">
+            <button class="btn btn-blue" onclick="startGame('g')">כיתה ג' (חיבור/חיסור)</button>
+            <button class="btn btn-blue" onclick="startGame('d')">כיתה ד' (מאות, כפל וחילוק)</button>
+            <button class="btn btn-blue" onclick="startGame('h')">כיתה ה' (שברים)</button>
+        </div>
+    </div>
+
+    <div id="win-screen" class="overlay hidden">
+        <h1>🏆 אלופי החשבון! 🏆</h1>
+        <p>הוכחתם חדות עין וידע!</p>
+        <p>הקוד הסודי:</p>
+        <div id="final-code">1-0-0</div>
+        <button class="btn" onclick="location.reload()">משחק חדש</button>
+    </div>
+
+    <div id="game-over-screen" class="overlay hidden">
+        <h2 style="color: #ff3333; font-size: 3rem;">אוי לא! 💔</h2>
+        <p id="death-message">נגמרו הלבבות...</p>
+        <button class="btn" onclick="restartLevel()">נסו שוב</button>
+    </div>
+</div>
+
+<script>
+    const player = document.getElementById('player');
+    const container = document.getElementById('game-container');
+    const scoreBoard = document.getElementById('score-board');
+    const livesBoard = document.getElementById('lives-board');
+    
+    let gameInterval, spawnInterval;
+    let score = 0;
+    let lives = 3;
+    let isGameOver = false;
+    let currentGrade = '';
+    let speed = 2;
+
+    function makeFrac(whole, n, d) {
+        let html = '<div class="fraction-box">';
+        if (whole !== null && whole !== undefined) html += `<span class="whole-num">${whole}</span>`;
+        if (n && d) {
+            html += `<div class="frac"><span class="num">${n}</span><span class="den">${d}</span></div>`;
+        }
+        html += '</div>';
+        return html;
+    }
+
+    function generateItem(grade) {
+        const rand = Math.random();
+        
+        // 10% בונוס
+        if (rand < 0.10) return { type: "bonus", val: "bonus", text: "" };
+        
+        // 20% פצצה
+        if (rand < 0.30) return { type: "bomb", val: "bomb", text: "" };
+
+        // 70% תרגיל
+        const isCorrect = Math.random() > 0.5;
+        let htmlContent = "";
+        
+        // --- כיתה ג' ---
+        if (grade === 'g') { 
+            if (isCorrect) {
+                const type = Math.floor(Math.random() * 4);
+                if (type === 0) { let a = Math.floor(Math.random()*80)+10; htmlContent = `${a} + ${100-a}`; }
+                else if (type === 1) { let a = Math.floor(Math.random()*40)+1; htmlContent = `${100+a} - ${a}`; }
+                else if (type === 2) { htmlContent = "50 + 50"; }
+                else htmlContent = Math.random() > 0.5 ? "10 x 10" : "20 x 5";
+            } else { 
+                if (Math.random() > 0.5) htmlContent = "90";
+                else { let a = Math.floor(Math.random()*80)+10; let b = 100 - a + 10; htmlContent = `${a} + ${b}`; }
+            }
+        } 
+        // --- כיתה ד' ---
+        else if (grade === 'd') { 
+            if (isCorrect) {
+                const type = Math.floor(Math.random() * 5);
+                if (type === 0) htmlContent = "כמה מאות<br>ב-10,000?"; 
+                else if (type === 1) htmlContent = ["25 x 4", "4 x 25", "50 x 2", "20 x 5"][Math.floor(Math.random()*4)];
+                else if (type === 2) { let m = Math.floor(Math.random()*8)+2; htmlContent = `${m}00 : ${m}`; }
+                else if (type === 3) htmlContent = Math.random() > 0.5 ? "150 - 50" : "250 - 150";
+                else htmlContent = "10 עשרות";
+            } else { 
+                const wrongs = ["כמה מאות<br>ב-1,000?", "200 : 10", "50 x 3", "90 + 20", "80 + 10"];
+                htmlContent = Math.random() > 0.7 ? "110" : wrongs[Math.floor(Math.random() * wrongs.length)];
+            }
+        } 
+        // --- כיתה ה' ---
+        else if (grade === 'h') { 
+            const den = [2, 4, 5, 8, 10][Math.floor(Math.random() * 5)];
+            if (isCorrect) {
+                const t = Math.floor(Math.random() * 3);
+                let num = Math.floor(Math.random() * (den - 1)) + 1;
+                if (t === 0) htmlContent = makeFrac(99, num, den) + '<span class="operator">+</span>' + makeFrac(null, den - num, den);
+                else if (t === 1) htmlContent = makeFrac(100, num, den) + '<span class="operator">-</span>' + makeFrac(null, num, den);
+                else { let m = Math.floor(Math.random()*5)+2; htmlContent = makeFrac(null, m*100, m); }
+            } else { 
+                let num = Math.floor(Math.random() * (den - 1)) + 1;
+                htmlContent = makeFrac(100, num, den) + '<span class="operator">+</span>' + makeFrac(null, den-num, den);
+            }
+        }
+
+        const icons = ["🍬", "🍿", "🧁", "🍭"];
+        const styles = ["item-candy", "item-popcorn"];
+        const icon = icons[Math.floor(Math.random() * icons.length)];
+        const style = styles[Math.floor(Math.random() * styles.length)];
+
+        return { type: "math", val: isCorrect ? "100" : "wrong", text: htmlContent, icon: icon, style: style };
+    }
+
+    function startGame(grade) {
+        currentGrade = grade;
+        speed = grade === 'g' ? 2.5 : (grade === 'd' ? 3.5 : 4.5);
+        document.getElementById('start-screen').classList.add('hidden');
+        resetGame();
+    }
+
+    function resetGame() {
+        score = 0;
+        lives = 3;
+        updateHud();
+        isGameOver = false;
+        document.querySelectorAll('.falling-item').forEach(e => e.remove());
+        
+        clearInterval(gameInterval);
+        clearInterval(spawnInterval);
+        
+        gameInterval = setInterval(gameLoop, 20);
+        spawnInterval = setInterval(spawnItem, 1200);
+    }
+
+    function restartLevel() {
+        document.getElementById('game-over-screen').classList.add('hidden');
+        resetGame();
+    }
+
+    function spawnItem() {
+        if (isGameOver) return;
+        const itemData = generateItem(currentGrade);
+        const item = document.createElement('div');
+        item.classList.add('falling-item');
+        
+        if (itemData.type === 'bomb') item.classList.add('item-bomb');
+        else if (itemData.type === 'bonus') item.classList.add('item-bonus');
+        else {
+            item.classList.add(itemData.style);
+            item.innerHTML = `<div class="emoji-icon">${itemData.icon}</div><div>${itemData.text}</div>`;
+        }
+        
+        item.dataset.value = itemData.val;
+        const x = Math.random() * (window.innerWidth - 120);
+        item.style.left = x + 'px';
+        item.style.top = '-100px';
+        container.appendChild(item);
+    }
+
+    function gameLoop() {
+        if (isGameOver) return;
+        const items = document.querySelectorAll('.falling-item');
+        const playerRect = player.getBoundingClientRect();
+
+        items.forEach(item => {
+            let top = parseFloat(item.style.top || -100);
+            top += speed;
+            item.style.top = top + 'px';
+
+            const r = item.getBoundingClientRect();
+            if (r.bottom >= playerRect.top + 25 && r.top <= playerRect.bottom && r.right >= playerRect.left + 20 && r.left <= playerRect.right - 20) {
+                const val = item.dataset.value;
+                if (val === "100") { score += 5; catchEffect(true); } 
+                else if (val === "bonus") { score += 2; catchEffect(true); showFloatingText(r.left, r.top, "+2"); } 
+                else { 
+                    score = Math.max(0, score - 2); 
+                    lives--; 
+                    catchEffect(false); 
+                    showFloatingText(r.left, r.top, val === "wrong" ? "טעות!" : "בום!"); 
+                }
+                
+                updateHud();
+                item.remove();
+                if (lives <= 0) { document.getElementById('death-message').innerText = "נגמרו הלבבות..."; gameOver(); }
+                else if (score >= 100) winGame();
+            }
+            if (top > window.innerHeight) item.remove();
+        });
+    }
+
+    function updateHud() { scoreBoard.innerText = score + " / 100"; livesBoard.innerText = "❤️".repeat(lives); }
+    function catchEffect(good) {
+        const body = document.getElementById('player-body');
+        if(good) { body.style.transform = "scale(1.15)"; } 
+        else { body.style.backgroundColor = "red"; body.style.transform = "rotate(5deg)"; }
+        setTimeout(() => { body.style.transform = "scale(1) rotate(0deg)"; body.style.backgroundColor = ""; body.style.background = ""; }, 150);
+    }
+    function showFloatingText(x, y, text) {
+        const f = document.createElement('div');
+        f.innerText = text; f.style.position = 'absolute'; f.style.left = x + 'px'; f.style.top = y + 'px';
+        f.style.color = '#fff'; f.style.fontSize = '24px'; f.style.fontWeight = 'bold'; f.style.textShadow = '0 0 5px black';
+        f.style.zIndex = 100; f.style.transition = '1s';
+        document.body.appendChild(f);
+        setTimeout(() => { f.style.top = (y - 50) + 'px'; f.style.opacity = 0; }, 50);
+        setTimeout(() => f.remove(), 1000);
+    }
+    function gameOver() { isGameOver = true; clearInterval(gameInterval); clearInterval(spawnInterval); document.getElementById('game-over-screen').classList.remove('hidden'); }
+    function winGame() { isGameOver = true; clearInterval(gameInterval); clearInterval(spawnInterval); document.getElementById('win-screen').classList.remove('hidden'); }
+    function movePlayer(x) {
+        if (x < 50) x = 50; if (x > window.innerWidth - 50) x = window.innerWidth - 50;
+        player.style.left = x + 'px';
+    }
+    container.addEventListener('mousemove', (e) => { if (!isGameOver) movePlayer(e.clientX); });
+    container.addEventListener('touchmove', (e) => { if (!isGameOver) { e.preventDefault(); movePlayer(e.touches[0].clientX); } }, { passive: false });
+</script>
+
+</body>
+</html>
